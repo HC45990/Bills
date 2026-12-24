@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bill payment calendar</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Bills">
+<meta name="theme-color" content="#17508f">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1722);--ink:light-dark(#14202e,#eef3f9);--soft:light-dark(#526172,#a9b8c9);--line:light-dark(#cbd6e2,#33445a);--red:light-dark(#c01f2f,#ff7a84);--field:light-dark(#17508f,#1a4a82);--day:light-dark(#17508f,#8fc0f7);--mon:light-dark(#14202e,#eef3f9);--wash:light-dark(#eaf2fb,#182536)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:28px max(5vw,16px)}.in{max-width:1000px;margin:auto}
+h1,h2,p{margin:0}h2{font-size:26px;line-height:1.1;font-weight:800}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:1.5px solid var(--line);background:none;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--day);outline-offset:2px}
+.go{background:var(--field);border-color:var(--field);color:#fff}
+.x{width:24px;height:24px;stroke:var(--red);stroke-width:5;stroke-linecap:round;fill:none;display:block;margin:auto}
+.soft{color:var(--soft)}.late{color:var(--red);font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--field);color:#fff}
+header h1{font-size:16px;font-weight:600}
+#next{font-size:clamp(34px,8vw,52px);line-height:1.05;font-weight:800;margin:10px 0 6px;overflow-wrap:anywhere}
+header button{background:#fff;color:#17508f;border-color:#fff;margin-top:16px;padding-inline:22px}
+#msg{margin-top:12px}
+</style>
+<div id="tip" class="band" style="background:#ffe48a;color:#14202e;padding-block:16px" hidden><div class="in"><b>Before you start:</b> tap Share, then Add to Home Screen. Always open your bills from that icon, because X's marked here won't show up there.</div></div>
+<header class="band"><div class="in">
+<h1>Bill payment calendar</h1>
+<p id="next">Loading your bills</p><p id="when"></p>
+<button id="nextpay" hidden>Mark paid</button><p id="msg" role="status"></p>
+</div></header>
+
+<style>
+#month .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:28px 40px}
+.nav{display:flex;gap:8px}.nav button{width:44px;padding:0;font-size:20px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:16px;border:1px solid var(--line);border-width:1px 0 0 1px}
+.cal div{border:1px solid var(--line);border-width:0 1px 1px 0;height:52px;padding:3px 5px;font-size:14px;line-height:1.3}
+.cal .h{height:auto;text-align:center;color:var(--mon);font-weight:600}
+.cal .due{background:var(--wash);color:var(--day);font-weight:800}
+.cal .today{box-shadow:inset 0 0 0 2.5px var(--ink)}
+.cal span{display:flex;gap:3px;justify-content:center;margin-top:3px}
+.cal .x,.cal i{width:15px;height:15px;margin:0}.cal .x{stroke-width:6}.cal i{border:2px solid var(--day);border-radius:3px}
+#list{list-style:none;margin:16px 0 0;padding:0}
+#list li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+#list b{display:block;font-size:20px;line-height:1.25;overflow-wrap:anywhere}#list div{flex:1}
+#list .d{flex:none;width:36px;font-size:26px;font-weight:800;color:var(--day);line-height:1}
+#list small{font-size:16px}
+</style>
+<section id="month" class="band"><div class="in">
+<div><div class="row"><h2 id="mt"></h2><div class="nav"><button id="mp" aria-label="Previous month">‹</button><button id="mn" aria-label="Next month">›</button></div></div><div class="cal" id="cal"></div></div>
+<div><h2 id="count"></h2><ul id="list"></ul></div>
+</div></section>
+
+<style>
+#year{background:var(--wash)}
+.scroll{overflow-x:auto;margin-top:16px}
+table{border-collapse:collapse;width:100%;background:var(--bg);table-layout:fixed}
+th,td{border:1.5px solid var(--ink);padding:0;text-align:center;font-size:14px}
+thead th{padding:8px 3px;line-height:1.25;overflow-wrap:anywhere}thead span{display:block;font-size:20px;font-weight:800;color:var(--day)}
+th:first-child{width:52px;color:var(--mon);font-size:16px}
+td button{display:block;width:100%;border:0;border-radius:0;padding:4px 0;font-size:14px;color:var(--soft)}
+tr.now td{background:var(--wash)}
+</style>
+<section id="year" class="band"><div class="in">
+<div class="row"><h2 id="yt"></h2><div class="nav"><button id="yp" aria-label="Previous year">‹</button><button id="yn" aria-label="Next year">›</button></div></div>
+<p class="soft">Tap any box to mark it paid, add details or undo it.</p>
+<div class="scroll"><table id="sheet"></table></div>
+</div></section>
+
+<section class="band"><div class="in">
+<div class="row"><h2>Your bills</h2><button id="add">Add a bill</button></div>
+<div id="bills" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"></div>
+</div></section>
+
+<section class="band" style="background:var(--wash)"><div class="in">
+<h2>Backup</h2><p style="margin-top:8px">Your X's are saved only on this phone. Send a copy to family once in a while.</p><p id="last" class="soft"></p>
+<div class="acts"><button class="go" id="send">Send a backup</button><button id="rest">Restore a backup</button></div>
+</div></section>
+
+<style>
+dialog{border:0;border-radius:14px;padding:22px;width:min(420px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000a}
+label{display:block;font-weight:600;margin-top:14px}
+input{display:block;width:100%;min-height:46px;margin-top:4px;border:1.5px solid var(--soft);border-radius:8px;padding:8px 12px;background:var(--bg);font-size:16px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:420px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#toast button{border-color:currentColor}
+</style>
+<dialog id="pd" aria-labelledby="pt"><form id="pf"><h2 id="pt"></h2><p id="ps" class="soft"></p>
+<label>Date paid<input type="date" id="f-date"></label>
+<label>Amount (optional)<input id="f-amt" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
+<label>Confirmation number (optional)<input id="f-conf" autocomplete="off" maxlength="80"></label>
+<div class="acts"><button class="go" id="psave">Save as paid</button><button type="button" id="punpay">Mark not paid</button><button type="button" data-close>Cancel</button></div></form></dialog>
+<dialog id="bd" aria-labelledby="bt"><form id="bf"><h2 id="bt"></h2>
+<label>Bill name<input id="f-name" required maxlength="30" autocomplete="off"></label>
+<label>Due day of the month<input id="f-day" type="number" min="1" max="31" inputmode="numeric" required></label>
+<div class="acts"><button class="go">Save bill</button><button type="button" id="bstop">Stop tracking</button><button type="button" data-close>Cancel</button></div></form></dialog>
+<dialog id="rd" aria-labelledby="rt"><form id="rf"><h2 id="rt">Restore a backup</h2><p class="soft">Paste the whole backup message. It replaces what is on this phone now.</p>
+<label>Backup message<textarea id="f-back" rows="6" required style="display:block;width:100%;font:16px/1.4 inherit;font-size:16px;margin-top:4px;padding:10px;border:1.5px solid var(--soft);border-radius:8px;background:var(--bg);color:var(--ink)"></textarea></label><p id="rerr" class="late" role="alert"></p>
+<div class="acts"><button class="go">Restore</button><button type="button" data-close>Cancel</button></div></form></dialog>
+<dialog id="cd" aria-labelledby="ct"><h2 id="ct">Copy this backup</h2><textarea id="f-copy" rows="6" readonly aria-label="Backup message" style="width:100%;font-size:16px;margin-top:12px;background:var(--bg);color:var(--ink)"></textarea><div class="acts"><button data-close>Done</button></div></dialog>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="tu">Undo</button></div>
+
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const X='<svg class="x" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 6 25 24M24 5 6 25"/></svg>';
+const p2=n=>String(n).padStart(2,'0'),now=()=>new Date(),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const day0=()=>{const d=now();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const fmt=(d,o)=>d.toLocaleDateString('en-US',o),parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+let bills=[],yrs={},sB=[],sY={},db=null,okB=false,okY=false,vy=now().getFullYear(),vm=now().getMonth()+1,sy=vy,cur=null,undo=null,tid;
+const key=(b,y)=>b+'_'+y,idx=(y,m)=>y*12+m,mi=s=>{const[a,b]=s.split('-').map(Number);return idx(a,b)};
+const pay=(b,y,m)=>yrs[key(b,y)]?.months?.[m]||null;
+const due=(b,y,m)=>new Date(y,m-1,Math.min(b.day,new Date(y,m,0).getDate()));
+const live=(b,y,m)=>!!pay(b.id,y,m)||(idx(y,m)>=mi(b.start)&&(!b.end||idx(y,m)<=mi(b.end)));
+const ready=()=>db&&okB&&okY;
+const rel=d=>{const n=Math.round((d-day0())/864e5);return n<-1?-n+' days overdue':n==-1?'1 day overdue':n==0?'Due today':n==1?'Due tomorrow':'Due in '+n+' days'};
+const amt=a=>/^\d+(\.\d+)?$/.test(a)?'$'+Number(a).toFixed(2):a;
+
+function nextDue(){const t=now(),top=idx(t.getFullYear(),t.getMonth()+1)+1;let best=null;
+ for(const b of bills)for(let i=mi(b.start);i<=top;i++){const m=(i-1)%12+1,y=(i-m)/12;
+  if(live(b,y,m)&&!pay(b.id,y,m)){const d=due(b,y,m);if(!best||d<best.d)best={b,y,m,d};break}}
+ return best}
+function draw(){
+ const n=nextDue(),w=ready();$('nextpay').hidden=!n;$('nextpay').disabled=!w;
+ if(n){$('next').textContent=n.b.name;$('when').textContent=rel(n.d)+', '+fmt(n.d,{weekday:'long',month:'long',day:'numeric'})}
+ else if(w){$('next').textContent=bills.length?'All paid up':'No bills yet';$('when').textContent=bills.length?'':'Have a backup message? Tap Restore a backup at the bottom. Or add your first bill below.'}
+ const first=new Date(vy,vm-1,1),len=new Date(vy,vm,0).getDate(),on=bills.filter(b=>live(b,vy,vm)).sort((a,b)=>a.day-b.day),t=day0();
+ $('mt').textContent=fmt(first,{month:'long',year:'numeric'});
+ let h=['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>`<div class="h">${d}</div>`).join('')+'<div></div>'.repeat(first.getDay());
+ for(let d=1;d<=len;d++){const bs=on.filter(b=>due(b,vy,vm).getDate()==d);
+  h+=`<div class="${bs.length?'due ':''}${+new Date(vy,vm-1,d)==+t?'today':''}" title="${esc(bs.map(b=>b.name).join(', '))}">${d}${bs.length?'<span>'+bs.slice(0,2).map(b=>pay(b.id,vy,vm)?X:'<i></i>').join('')+'</span>':''}</div>`}
+ h+='<div></div>'.repeat((7-(first.getDay()+len)%7)%7);$('cal').innerHTML=h;
+ $('count').textContent=on.length?on.filter(b=>pay(b.id,vy,vm)).length+' of '+on.length+' paid':'No bills this month';
+ $('list').innerHTML=on.map(b=>{const p=pay(b.id,vy,vm),d=due(b,vy,vm);
+  const s=p?['Paid'+(p.on?' '+fmt(parse(p.on),{month:'short',day:'numeric'}):''),p.amt&&amt(p.amt),p.conf&&'Conf. '+p.conf].filter(Boolean).join(' · '):rel(d);
+  return `<li><span class="d">${d.getDate()}</span><div><b>${esc(b.name)}</b><small class="${!p&&d<t?'late':'soft'}">${esc(s)}</small></div>${p?`<button data-open="${esc(b.id)}|${vy}|${vm}" aria-label="${esc(b.name)} paid, edit details">${X}</button>`:`<button class="go" data-pay="${esc(b.id)}|${vy}|${vm}" ${w?'':'disabled'}>Mark paid</button>`}</li>`}).join('');
+ $('yt').textContent=sy+' sheet';
+ const cols=bills.filter(b=>{for(let m=1;m<13;m++)if(live(b,sy,m))return 1});
+ $('sheet').style.minWidth=52+cols.length*68+'px';
+ $('sheet').innerHTML=`<thead><tr><th><span class="soft" style="font-size:13px">Due</span></th>${cols.map(b=>`<th scope="col">${esc(b.name)}<span>${+b.day}</span></th>`).join('')}</tr></thead><tbody>`+Array.from({length:12},(_,k)=>{const m=k+1,mn=fmt(new Date(sy,k,1),{month:'short'});
+  return `<tr class="${sy==t.getFullYear()&&k==t.getMonth()?'now':''}"><th scope="row">${mn}</th>${cols.map(b=>{if(!live(b,sy,m))return '<td></td>';const p=pay(b.id,sy,m),l=!p&&due(b,sy,m)<t;
+   return `<td><button data-open="${esc(b.id)}|${sy}|${m}" aria-label="${esc(b.name)} ${mn} ${p?'paid':l?'overdue':'not paid'}">${p?X:l?'<span class="late">Late</span>':'&nbsp;'}</button></td>`}).join('')}</tr>`}).join('')+'</tbody>';
+ $('bills').innerHTML=bills.filter(b=>!b.end).map(b=>`<button data-bill="${esc(b.id)}">${esc(b.name)}, day ${+b.day} · Edit</button>`).join('');
+ $('add').disabled=!w;
+}
+const q={};
+function save(path,data){q[path]=(q[path]||Promise.resolve()).then(()=>db.doc(path).set(data)).then(()=>{$('msg').textContent=''}).catch(()=>{bills=sB;yrs={...sY};draw();$('msg').textContent='Your last change did not save.';toast('Not saved. This phone would not store the change.',null)})}
+function setPay(b,y,m,p){const k=key(b,y),months={...(yrs[k]?.months||{})};if(p)months[m]=p;else delete months[m];
+ yrs[k]={bill:b,year:+y,months};draw();save('years/'+k,yrs[k])}
+function setBill(b){const{id,...d}=b;bills=bills.filter(z=>z.id!=id).concat(b).sort(ord);draw();save('bills/'+id,d)}
+const ord=(a,b)=>(a.order||0)-(b.order||0);
+function toast(t,u){$('tt').textContent=t;undo=u;$('tu').hidden=!u;$('toast').hidden=false;clearTimeout(tid);tid=setTimeout(()=>$('toast').hidden=true,7000)}
+$('tu').onclick=()=>{undo?.();$('toast').hidden=true};
+function quick(b,y,m){if(!ready())return;const n=bills.find(z=>z.id==b).name;setPay(b,y,m,{on:iso(now())});toast(n+' marked paid',()=>setPay(b,y,m,null))}
+$('nextpay').onclick=()=>{const n=nextDue();if(n)quick(n.b.id,n.y,n.m)};
+function openPay(b,y,m){const B=bills.find(z=>z.id==b);if(!B)return;const p=pay(b,y,m);cur={k:'p',a:[b,+y,+m]};
+ $('pt').textContent=B.name;$('ps').textContent='Due '+fmt(due(B,+y,+m),{month:'long',day:'numeric',year:'numeric'});
+ $('f-date').value=p?p.on||'':iso(now());$('f-amt').value=p?.amt||'';$('f-conf').value=p?.conf||'';
+ $('psave').textContent=p?'Save details':'Save as paid';$('punpay').hidden=!p;$('pd').showModal()}
+$('pf').onsubmit=e=>{e.preventDefault();if(!ready())return;const p={},c=[['on',$('f-date').value],['amt',$('f-amt').value.trim().replace(/[$,]/g,'')],['conf',$('f-conf').value.trim()]];
+ for(const[k,v]of c)if(v)p[k]=v;p.paid=true;setPay(...cur.a,p);$('pd').close()};
+$('punpay').onclick=()=>{if(!ready())return;const a=cur.a,old=pay(...a);setPay(...a,null);$('pd').close();toast('Marked not paid',()=>setPay(...a,old))};
+function openBill(id){const b=bills.find(z=>z.id==id);cur={k:'b',a:[id||null]};$('bt').textContent=b?'Edit bill':'Add a bill';$('f-name').value=b?.name||'';$('f-day').value=b?.day||'';$('bstop').hidden=!b;$('bd').showModal()}
+$('add').onclick=()=>openBill();
+$('bf').onsubmit=e=>{e.preventDefault();const name=$('f-name').value.trim();if(!name||!ready())return;const old=bills.find(z=>z.id==cur.a[0]),t=now();
+ setBill({...(old||{id:'b'+Date.now().toString(36),start:t.getFullYear()+'-'+p2(t.getMonth()+1),order:Math.max(0,...bills.map(b=>b.order||0))+1}),name,day:+$('f-day').value});$('bd').close()};
+$('bstop').onclick=()=>{if(!ready())return;const b=bills.find(z=>z.id==cur.a[0]),d=new Date(now().getFullYear(),now().getMonth()-1,1);setBill({...b,end:d.getFullYear()+'-'+p2(d.getMonth()+1)});$('bd').close();toast(b.name+' stopped. Past payments are kept.',()=>setBill(b))};
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.pay){const[b,y,m]=d.pay.split('|');quick(b,+y,+m)}else if(d.open)openPay(...d.open.split('|'));else if(d.bill)openBill(d.bill);else if('close'in d)t.closest('dialog').close()});
+const mv=n=>{const d=new Date(vy,vm-1+n,1);vy=d.getFullYear();vm=d.getMonth()+1;draw()};
+$('mp').onclick=()=>mv(-1);$('mn').onclick=()=>mv(1);$('yp').onclick=()=>{sy--;draw()};$('yn').onclick=()=>{sy++;draw()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+
+// Everything below keeps the records in this phone's own storage.
+const KEY='bill-calendar-v1';
+const SEED={bills:{},years:{}};
+const read=()=>{const t=localStorage.getItem(KEY);return t?JSON.parse(t):structuredClone(SEED)};
+const load=()=>{const d=read();bills=Object.entries(d.bills).map(([id,b])=>({...b,id})).sort(ord);yrs=d.years;sB=bills;sY={...yrs};draw()};
+const put=d=>{const t=JSON.stringify(d);localStorage.setItem(KEY,t);if(localStorage.getItem(KEY)!==t)throw Error('not stored')};
+const good=d=>{try{const id=/^\w+$/,mo=/^\d{4}-\d\d$/,B=Object.entries(d.bills),Y=Object.entries(d.years);
+ return B.length>0&&B.every(([k,b])=>id.test(k)&&typeof b.name=='string'&&b.day>=1&&b.day<=31&&mo.test(b.start)&&(!b.end||mo.test(b.end)))&&
+ Y.every(([k,y])=>id.test(k)&&Object.entries(y.months).every(([m,p])=>m>=1&&m<=12&&p&&(!p.on||/^\d{4}-\d\d-\d\d$/.test(p.on))))}catch{return false}};
+const last=()=>{let t;try{t=localStorage.getItem(KEY+'-sent')}catch{}$('last').textContent=t?'Last backup: '+fmt(parse(t),{month:'long',day:'numeric',year:'numeric'}):'No backup sent yet.'};
+const sent=()=>{try{localStorage.setItem(KEY+'-sent',iso(now()))}catch{}last()};
+$('send').onclick=async()=>{let t;try{t='Bill calendar backup, '+fmt(now(),{month:'long',day:'numeric',year:'numeric'})+'\n'+JSON.stringify(read())}catch{return toast('Could not read the records on this phone.',null)}
+ if(navigator.share)try{await navigator.share({text:t});return sent()}catch(e){if(e.name=='AbortError')return}
+ try{await navigator.clipboard.writeText(t);sent();toast('Backup copied. Paste it into a text message.',null)}catch{$('f-copy').value=t;$('cd').showModal();$('f-copy').select()}};
+$('rest').onclick=()=>{$('f-back').value='';$('rerr').textContent='';$('rd').showModal()};
+$('rf').onsubmit=e=>{e.preventDefault();const v=$('f-back').value.replace(/[\u201c\u201d]/g,'"');let d;try{d=JSON.parse(v.slice(v.indexOf('{'),v.lastIndexOf('}')+1))}catch{}
+ if(!good(d)){$('rerr').textContent='That is not a complete backup. Copy the whole message and try again.';return}
+ try{const old=read();put({bills:d.bills,years:d.years});load();$('rd').close();toast('Backup restored',()=>{put(old);load()})}catch{$('rerr').textContent='This phone would not store the backup.'}};
+if(!(navigator.standalone||matchMedia('(display-mode: standalone)').matches))$('tip').hidden=false;
+navigator.storage?.persist?.().catch(()=>{});
+last();
+try{load();put(read());okB=okY=true;
+ db={doc:p=>({set:async v=>{const[c,id]=p.split('/'),d=read();d[c][id]=v;put(d);sB=Object.entries(d.bills).map(([id,b])=>({...b,id})).sort(ord);sY=d.years}})};draw()}
+catch{draw();$('next').textContent='Cannot open your bills';$('msg').textContent='This browser is not letting the page save. Turn off Private Browsing and open it again.'}
+}</script></body></html>
